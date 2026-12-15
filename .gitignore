@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# PostgreSQL local dumps
+*.dump
+*.sql
+
+# Local backup folder
+backup/
+
+# IDE
+.vscode/
+.idea/ 
