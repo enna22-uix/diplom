@@ -231,3 +231,5 @@ backup/
 # IDE
 .vscode/
 .idea/ 
+!schema.sql
+!docs/**/*.sql
