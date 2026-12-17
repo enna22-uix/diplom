@@ -12,7 +12,7 @@ def analyze_students():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
 
-    # 1. Средний балл по каждому студенту
+    # 1. Средний балл
     cur.execute("""
         SELECT s.id, s.full_name,
                ROUND(AVG(g.grade_value)::numeric, 2) AS avg_grade
@@ -23,7 +23,7 @@ def analyze_students():
     """)
     avg_grades = cur.fetchall()
 
-    # 2. Процент пропусков по каждому студенту
+    # 2. Посещаемость
     cur.execute("""
         SELECT s.id, s.full_name,
                COUNT(a.id) AS total,
@@ -39,7 +39,7 @@ def analyze_students():
     """)
     attendance = cur.fetchall()
 
-    # 3. Вывод результатов
+    # 3. Вывод
     print("=" * 70)
     print("СРЕДНИЙ БАЛЛ ПО СТУДЕНТАМ")
     print("=" * 70)
@@ -53,8 +53,42 @@ def analyze_students():
     for student_id, full_name, total, missed, miss_percent in attendance:
         print(f"ID {student_id} | {full_name} | всего: {total} | пропусков: {missed} | % пропусков: {miss_percent}")
 
+    # 4. Расчёт рисков
+    print()
+    print("=" * 70)
+    print("РАСЧЁТ РИСКОВ")
+    print("=" * 70)
+
+    # Очищаем старые записи
+    cur.execute("TRUNCATE risk_predictions RESTART IDENTITY CASCADE;")
+
+    # Словарь: student_id -> (avg_grade, miss_percent)
+    att_dict = {row[0]: (row[2], row[4]) for row in attendance}
+
+    for student_id, full_name, avg_grade in avg_grades:
+        miss_percent = att_dict[student_id][1] if student_id in att_dict else 0
+
+        # Правила (пример)
+        if avg_grade is not None and (avg_grade < 3.5 or miss_percent > 30):
+            risk_level = "Высокий"
+            reason = f"Средний балл {avg_grade}, пропуски {miss_percent}%"
+        elif avg_grade is not None and (avg_grade < 4.0 or miss_percent > 15):
+            risk_level = "Средний"
+            reason = f"Средний балл {avg_grade}, пропуски {miss_percent}%"
+        else:
+            risk_level = "Низкий"
+            reason = "Показатели в норме"
+
+        cur.execute(
+            "INSERT INTO risk_predictions (student_id, risk_level, reason) VALUES (%s, %s, %s)",
+            (student_id, risk_level, reason)
+        )
+        print(f"ID {student_id} | {full_name} | риск: {risk_level} | {reason}")
+
+    conn.commit()
     cur.close()
     conn.close()
+    print("\nРиски записаны в таблицу risk_predictions.")
 
 if __name__ == "__main__":
     analyze_students()
