@@ -40,3 +40,34 @@ def get_student(student_id: int):
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found")
     return student
+@app.get("/risk")
+def get_risks():
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    cur.execute("""
+        SELECT r.id, r.student_id, s.full_name, r.risk_level, r.reason, r.calculated_at
+        FROM risk_predictions r
+        JOIN students s ON s.id = r.student_id
+        ORDER BY r.student_id;
+    """)
+    risks = cur.fetchall()
+    cur.close()
+    conn.close()
+    return risks
+
+@app.get("/risk/{student_id}")
+def get_risk(student_id: int):
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    cur.execute("""
+        SELECT r.id, r.student_id, s.full_name, r.risk_level, r.reason, r.calculated_at
+        FROM risk_predictions r
+        JOIN students s ON s.id = r.student_id
+        WHERE r.student_id = %s;
+    """, (student_id,))
+    risk = cur.fetchone()
+    cur.close()
+    conn.close()
+    if risk is None:
+        raise HTTPException(status_code=404, detail="Risk prediction not found for this student")
+    return risk
