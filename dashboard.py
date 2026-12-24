@@ -19,7 +19,6 @@ def get_connection():
 st.title("Система раннего выявления риска академической неуспеваемости")
 st.markdown("Дашборд студентов: средний балл, посещаемость и уровень риска")
 
-# Загрузка данных из БД
 conn = get_connection()
 
 query = """
@@ -42,8 +41,24 @@ ORDER BY s.id;
 df = pd.read_sql(query, conn)
 conn.close()
 
+# Фильтр по уровню риска
+st.sidebar.header("Фильтры")
+risk_filter = st.sidebar.selectbox(
+    "Уровень риска",
+    ["Все", "Высокий", "Средний", "Низкий"]
+)
+
+if risk_filter != "Все":
+    df_filtered = df[df["risk_level"] == risk_filter]
+else:
+    df_filtered = df
+
 st.subheader("Список студентов")
-st.dataframe(df, use_container_width=True)
+st.dataframe(df_filtered, use_container_width=True)
+
+st.subheader("Студенты в зоне риска (Высокий)")
+high_risk = df[df["risk_level"] == "Высокий"]
+st.dataframe(high_risk, use_container_width=True)
 
 st.subheader("Распределение по уровням риска")
 risk_counts = df["risk_level"].value_counts()
